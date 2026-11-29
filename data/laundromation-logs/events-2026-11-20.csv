@@ -1,0 +1,12 @@
+rx_iso,rx_epoch_ms,event,detail
+2026-11-21T04:07:40.116Z,1795234060116,nodered_start,logger started (any gap before this = this computer was off)
+2026-11-21T04:09:19.740Z,1795234159740,status,offline
+2026-11-21T04:09:20.398Z,1795234160398,nodered_start,logger started (any gap before this = this computer was off)
+2026-11-21T04:17:36.912Z,1795234656912,status,online
+2026-11-21T04:20:53.266Z,1795234853266,status,offline
+2026-11-21T04:20:53.527Z,1795234853527,status,online
+2026-11-21T04:30:09.134Z,1795235409134,status,online
+2026-11-21T04:30:09.841Z,1795235409841,nodered_start,logger started (any gap before this = this computer was off)
+2026-11-21T04:32:26.574Z,1795235546574,status,offline
+2026-11-21T04:32:28.874Z,1795235548874,stale,WARNING: no telemetry for 30 s (device frozen or offline)
+2026-11-21T04:36:05.003Z,1795235765003,status,online

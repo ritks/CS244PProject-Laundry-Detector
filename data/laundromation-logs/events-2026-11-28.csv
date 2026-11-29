@@ -1,0 +1,13 @@
+rx_iso,rx_epoch_ms,event,detail
+2026-11-28T21:52:06.162Z,1795902726162,status,offline
+2026-11-28T21:52:08.375Z,1795902728375,stale,WARNING: no telemetry for 30 s (device frozen or offline)
+2026-11-29T00:56:52.357Z,1795913812357,status,online
+2026-11-29T00:59:29.062Z,1795913969062,status,offline
+2026-11-29T00:59:29.337Z,1795913969337,status,online
+2026-11-29T01:02:23.559Z,1795914143559,status,offline
+2026-11-29T01:02:29.494Z,1795914149494,stale,WARNING: no telemetry for 30 s (device frozen or offline)
+2026-11-29T02:26:53.923Z,1795919213923,status,online
+2026-11-29T02:27:12.617Z,1795919232617,status,offline
+2026-11-29T02:27:12.898Z,1795919232898,status,online
+2026-11-29T02:45:13.154Z,1795920313154,status,offline
+2026-11-29T02:45:13.812Z,1795920313812,stale,WARNING: no telemetry for 30 s (device frozen or offline)

@@ -1,0 +1,93 @@
+Laundromation reliability run  (logs: C:\Users\ritik\laundromation-logs)
+133538 telemetry rows, Fri 11-20 20:17:36 -> Sat 11-28 13:51:38
+duplicate (boot, seq) rows: 0
+
+== Boots
+boot 3: reset POWERON        Fri 11-20 20:17:36 -> Fri 11-20 20:20:36  rows 37  seq 1-37  missing 0  ran 0.1 h
+boot 4: reset POWERON        Fri 11-20 20:20:53 -> Fri 11-20 20:31:58  rows 124  seq 1-134  missing 10  ran 0.2 h
+boot 5: reset POWERON        Fri 11-20 20:36:08 -> Wed 11-25 19:17:21  rows 85452  seq 1-85452  missing 0  ran 118.7 h
+boot 6: reset PANIC          Wed 11-25 19:17:37 -> Fri 11-27 11:16:59  rows 28792  seq 1-28792  missing 0  ran 40.0 h
+boot 7: reset PANIC          Fri 11-27 11:17:14 -> Sat 11-28 13:51:38  rows 19133  seq 1-19133  missing 0  ran 26.6 h
+
+== Gaps > 10 s between received messages
+Fri 11-20 20:20:36     16.9 s  reboot, reset POWERON
+Fri 11-20 20:29:18     55.0 s  same boot, lost seq 103-112
+Fri 11-20 20:31:58    249.1 s  reboot, reset POWERON
+Wed 11-25 19:17:21     16.3 s  reboot, reset PANIC
+Fri 11-27 11:16:59     15.1 s  reboot, reset PANIC
+
+== Events (online/offline, Node-RED restarts, stale warnings)
+Fri 11-20 20:07:40  nodered_start  logger started (any gap before this = this computer was off)
+Fri 11-20 20:09:19  status         offline
+Fri 11-20 20:09:20  nodered_start  logger started (any gap before this = this computer was off)
+Fri 11-20 20:17:36  status         online
+Fri 11-20 20:20:53  status         offline
+Fri 11-20 20:20:53  status         online
+Fri 11-20 20:30:09  status         online
+Fri 11-20 20:30:09  nodered_start  logger started (any gap before this = this computer was off)
+Fri 11-20 20:32:26  status         offline
+Fri 11-20 20:32:28  stale          WARNING: no telemetry for 30 s (device frozen or offline)
+Fri 11-20 20:36:05  status         online
+Wed 11-25 19:17:37  status         offline
+Wed 11-25 19:17:37  status         online
+Fri 11-27 11:17:13  status         offline
+Fri 11-27 11:17:14  status         online
+Sat 11-28 13:52:06  status         offline
+Sat 11-28 13:52:08  stale          WARNING: no telemetry for 30 s (device frozen or offline)
+
+== Coverage (expected = elapsed / 5 s; outage = time inside gaps > 10 s)
+72 h window            Fri 11-20 20:17:36 -> Mon 11-23 20:17:36  received 51777 / ~51840 (99.878%)  outage 306 s  availability 99.882%
+                       boots in window: [3, 4, 5]  (reboots inside window: 2)
+whole run              Fri 11-20 20:17:36 -> Sat 11-28 13:51:38  received 133537 / ~133608 (99.947%)  outage 327 s  availability 99.951%
+2026-11-20             Fri 11-20 20:17:36 -> Sat 11-21 00:00:00  received 2608 / ~2669 (97.729%)  outage 306 s  availability 97.706%
+2026-11-21             Sat 11-21 00:00:00 -> Sun 11-22 00:00:00  received 17279 / ~17280 (99.994%)  outage 0 s  availability 100.000%
+2026-11-22             Sun 11-22 00:00:00 -> Mon 11-23 00:00:00  received 17279 / ~17280 (99.994%)  outage 0 s  availability 100.000%
+2026-11-23             Mon 11-23 00:00:00 -> Tue 11-24 00:00:00  received 17280 / ~17280 (100.000%)  outage 0 s  availability 100.000%
+2026-11-24             Tue 11-24 00:00:00 -> Wed 11-25 00:00:00  received 17279 / ~17280 (99.994%)  outage 0 s  availability 100.000%
+2026-11-25             Wed 11-25 00:00:00 -> Thu 11-26 00:00:00  received 17277 / ~17280 (99.983%)  outage 11 s  availability 99.987%
+2026-11-26             Thu 11-26 00:00:00 -> Fri 11-27 00:00:00  received 17279 / ~17280 (99.994%)  outage 0 s  availability 100.000%
+2026-11-27             Fri 11-27 00:00:00 -> Sat 11-28 00:00:00  received 17277 / ~17280 (99.983%)  outage 10 s  availability 99.988%
+2026-11-28             Sat 11-28 00:00:00 -> Sat 11-28 13:51:38  received 9979 / ~9980 (99.993%)  outage 0 s  availability 100.000%
+
+== Wi-Fi RSSI (dBm): min -80  p1 -66  p5 -63  median -51  max -40   rows <= -75: 53
+== Temperature (C): min 20.76  max 26.78
+
+== Vibration RMS (g), 133538 rows; firmware threshold 0.02 g
+  p50=0.0020  p90=0.0021  p95=0.0022  p98=0.0383  p99=0.0424  p99.9=0.0552
+  0.000-0.005   129025  ############################################################
+  0.005-0.010      826  #######
+  0.010-0.015       46  #
+  0.015-0.020       53  #
+  0.020-0.025       44  #
+  0.025-0.030       49  #
+  0.030-0.035      220  ##
+  0.035-0.040     1116  #########
+  0.040-0.045     1584  #############
+  0.045-0.050      416  ###
+  0.050-0.060       38  #
+  0.060-0.080       32  #
+  0.080-0.100       36  #
+  0.100-inf         53  #
+
+== Vibration sessions (RUNNING rows; IDLE < 5 min stays in the session)
+  start               end                 min   duty  longest  steady start         median   max peak  kind
+  Fri 11-20 20:20:58  11-20 21:32:13   71.2  0.96   64.0m  11-20 20:23:23       0.0412  1.250     dryer cycle
+  Fri 11-20 21:37:23  11-20 21:40:08    2.8  0.97    2.7m  11-20 21:37:33       0.0408  0.709     short/bursty
+  Fri 11-20 22:08:58  11-20 22:09:18    0.3  0.40    0.1m  -                    0.0857  0.936     blip
+  Sat 11-21 12:54:05  11-21 13:03:40    9.6  0.70    3.8m  11-21 12:54:05       0.0407  0.302     short/bursty
+  Sat 11-21 17:00:16  11-21 17:00:21    0.1  1.00    0.2m  -                    0.0717  0.722     blip
+  Sun 11-22 07:43:58  11-22 08:54:38   70.7  0.99   69.8m  11-22 07:44:58       0.0404  0.657     dryer cycle
+  Sun 11-22 11:37:58  11-22 11:38:13    0.2  0.50    0.1m  -                    0.0732  0.788     blip
+  Sun 11-22 11:57:08  11-22 12:06:49    9.7  0.50    0.9m  -                    0.0338  0.262     short/bursty
+  Sun 11-22 12:24:49  11-22 13:33:39   68.8  0.99   68.4m  11-22 12:25:19       0.0428  0.653     dryer cycle
+  Sun 11-22 19:20:05  11-22 19:20:20    0.2  0.50    0.1m  -                    0.0819  0.784     blip
+  Mon 11-23 11:47:22  11-23 11:49:32    2.2  0.22    0.2m  -                    0.0377  1.077     short/bursty
+  Mon 11-23 12:08:37  11-23 13:29:32   80.9  0.91   68.8m  11-23 12:20:52       0.0399  1.063     dryer cycle
+  Tue 11-24 09:25:51  11-24 09:26:01    0.2  1.00    0.2m  -                    0.0582  0.754     blip
+  Sat 11-28 11:12:12  11-28 11:21:57    9.8  0.75    3.6m  11-28 11:12:12       0.0534  0.528     short/bursty
+  4 dryer cycles, 5 short/bursty sessions, 5 blips
+
+== Family notes vs measured dryer cycles
+  noted 2026-11-22 07:45: steady run from Sun 11-22 07:44:58 (-0.0 min), first RUNNING Sun 11-22 07:43:58 (-1.0 min), ends Sun 11-22 08:54:38, 70 min
+  noted 2026-11-22 12:25: steady run from Sun 11-22 12:25:19 (+0.3 min), first RUNNING Sun 11-22 12:24:49 (-0.2 min), ends Sun 11-22 13:33:39, 68 min
+  noted 2026-11-23 12:21: steady run from Mon 11-23 12:20:52 (-0.1 min), first RUNNING Mon 11-23 12:08:37 (-12.4 min), ends Mon 11-23 13:29:32, 69 min
