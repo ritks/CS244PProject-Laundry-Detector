@@ -10,25 +10,27 @@
 #include "iot_common.h"
 #include "iot_display.h"
 #include "iot_provision.h"
+#include "iot_ca_certs.h"
 
 // Laundromation: vertical slice (MVP).
 // One real sensor value travels the whole path and shows up on the dashboard:
 //
 //   MPU-6050 (accel, g) --I2C--> ESP32 (vibration RMS + RUNNING/IDLE threshold)
-//       --(Wi-Fi, TLS, MQTT, port 8883)--> HiveMQ Cloud --> Node-RED dashboard
+//       --(Wi-Fi, TLS, MQTT, port 8883)--> EMQX Serverless --> Node-RED dashboard
 //
-// Built on the Lab 5 code: provisioning, TLS, Last Will and reconnect backoff are unchanged,
+// Built on the Lab 5 code: provisioning, Last Will and reconnect backoff are unchanged,
 // so a board that was already provisioned in Lab 5 keeps its credentials (same NVS namespace).
+// From Lab 6: the broker's TLS certificate is VERIFIED (setCACert), not just encrypted.
 //
-// Topics (same as Lab 5, so the existing HiveMQ credential/permissions still work):
+// Topics (same as Lab 5, so the existing EMQX credential/permissions still work):
 //   iot/T03/telemetry  JSON, every PERIOD_MS, QoS 0, not retained
 //   iot/T03/status     "online" / "offline", retained. "offline" is the Last Will.
 //
 // NOT in this slice yet (next steps): 5-minute idle window -> DONE event, buzzer, NTP
-// timestamps, ATECC608A signatures, offline buffering, broker certificate check.
+// timestamps, ATECC608A signatures, offline buffering.
 //
 // Serial commands at startup:  PROVISION (re-enter credentials), FORGET (erase them)
-// Serial commands while running: HELP, STATUS, PUB, VIB, PROVISION, FORGET
+// Serial commands while running: HELP, STATUS, PUB, VIB, CA GOOD, CA WRONG, PROVISION, FORGET
 
 // ---------------- Team settings (not secret) ----------------
 #define TEAM_ID "T03"   // your team number from Canvas, e.g. "T07"
@@ -92,6 +94,8 @@ uint32_t pubOk = 0, pubFail = 0, reconnects = 0;
 uint32_t bootCount   = 0;      // persisted in NVS, +1 every boot
 String   resetReason;          // why the last reset happened, e.g. "POWERON", "TASK_WDT", "SW:mqtt_dead"
 uint32_t lastMqttUp  = 0;      // millis() when MQTT was last seen connected
+bool     useWrongCa  = false;  // "CA WRONG" demo: verification must make the handshake fail.
+                               // RAM only, so any reboot goes back to the real CA.
 
 // ============================================================================================
 // Reboot diagnostics
@@ -198,7 +202,7 @@ void runProvisioning() {
   } while (creds.wifiSsid.length() == 0);
   creds.wifiPass = iotAsk("Wi-Fi password (leave empty for an open network):");
   do {
-    creds.mqttHost = iotCleanHost(iotAsk("MQTT host (HiveMQ Cluster URL, e.g. abc123.s1.eu.hivemq.cloud):"));
+    creds.mqttHost = iotCleanHost(iotAsk("MQTT host (EMQX address, e.g. abc123de.ala.us-east-1.emqxsl.com):"));
   } while (creds.mqttHost.length() == 0);
   do {
     creds.mqttUser = iotAsk("MQTT username:");
@@ -216,13 +220,21 @@ void runProvisioning() {
 // ============================================================================================
 
 void configureMqtt() {
-  // (Lab 5 TODO 3, done)
-  // !!! SECURITY WARNING !!!
-  // setInsecure() keeps the connection ENCRYPTED, but we are NOT verifying who the broker
-  // is. Someone running a fake hotspot could pretend to be our broker and collect our MQTT
-  // password. Lab 6 fixes this by checking the broker's certificate. Do not use this
-  // setting outside of this lab.
-  net.setInsecure();
+  // Verify the broker (ported from Lab 6; replaces the Lab 5 setInsecure()). With a CA set,
+  // mbedTLS checks that the broker's chain ends at one of the roots in iot_ca_certs.h AND that
+  // the certificate name matches creds.mqttHost. If either check fails, the handshake is aborted
+  // BEFORE the MQTT password is sent, so a fake hotspot/broker cannot collect it.
+  // CA WRONG swaps in a real root that did not sign our broker, to prove the check happens.
+  if (useWrongCa) {
+    Serial.print("TLS: verifying the broker with the WRONG CA (");
+    Serial.print(WRONG_CA_NAME);
+    Serial.println("): expect a failure");
+    net.setCACert(WRONG_CA_PEM);
+  } else {
+    Serial.print("TLS: verifying the broker with ");
+    Serial.println(BROKER_CA_NAME);
+    net.setCACert(BROKER_ROOT_CA_PEM);
+  }
   net.setHandshakeTimeout(TLS_HANDSHAKE_S);   // default is 120 s, longer than the watchdog
   mqtt.setServer(creds.mqttHost.c_str(), MQTT_PORT);  // pointer kept: creds.mqttHost must not change
   mqtt.setKeepAlive(MQTT_KEEPALIVE_S);
@@ -259,11 +271,20 @@ bool mqttConnect() {
   // If we vanish, the broker publishes the Will for us.
   if (!mqtt.connect(clientId.c_str(), creds.mqttUser.c_str(), creds.mqttPass.c_str(),
                     TOPIC_STATUS.c_str(), 1, true, "offline")) {
+    // Why did TLS fail? With the wrong CA this prints an X509 verification error (-9984).
+    char err[128];
+    int code = net.lastError(err, sizeof err);
+    if (code != 0) {
+      Serial.print("TLS error ");
+      Serial.print(code);
+      Serial.print(": ");
+      Serial.println(err);
+    }
     return false;
   }
   // Announce that we are online. Retained, so a dashboard that starts later still sees it.
   mqtt.publish(TOPIC_STATUS.c_str(), "online", true);
-  Serial.println("MQTT: connected, published \"online\" (retained)");
+  Serial.println("MQTT: connected over TLS, broker certificate verified; published \"online\" (retained)");
   return true;
 }
 
@@ -400,6 +421,9 @@ int readPotPercent() {
 
 // Build one JSON message from the last publish window and publish it.
 // Schema follows the Progress Report (v1), minus ts and sig which come in later milestones.
+// heap / heap_min (bytes): free heap now and the lowest it has ever been since boot. Added after
+// the 72 h run to test whether the two PANIC resets come from heap exhaustion/fragmentation:
+// a heap_min that keeps falling over hours points at a leak.
 bool publishTelemetry() {
   if (!mqtt.connected()) return false;
 
@@ -417,11 +441,12 @@ bool publishTelemetry() {
            "{\"v\":1,\"dev\":\"%s\",\"seq\":%lu,\"state\":\"%s\","
            "\"vib_rms_g\":%s,\"vib_peak_g\":%s,\"samples\":%lu,"
            "\"temp_c\":%s,\"rssi\":%d,\"uptime_s\":%lu,"
-           "\"boot\":%lu,\"reset\":\"%s\"}",
+           "\"boot\":%lu,\"reset\":\"%s\",\"heap\":%lu,\"heap_min\":%lu}",
            clientId.c_str(), (unsigned long)(++seqNo), vibState(rms),
            rmsS, peakS, (unsigned long)n,
            temp, (int)WiFi.RSSI(), (unsigned long)(millis() / 1000),
-           (unsigned long)bootCount, resetReason.c_str());
+           (unsigned long)bootCount, resetReason.c_str(),
+           (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getMinFreeHeap());
   const bool ok = mqtt.publish(TOPIC_TELEMETRY.c_str(), buf, false);   // retained = false
   Serial.print(ok ? "PUB " : "PUB FAILED "); Serial.println(TOPIC_TELEMETRY);
   Serial.println(buf);
@@ -433,7 +458,7 @@ bool publishTelemetry() {
 // ============================================================================================
 
 void printHelp() {
-  Serial.println("Commands: HELP | STATUS | PUB (publish now) | VIB (live vibration) | PROVISION | FORGET");
+  Serial.println("Commands: HELP | STATUS | PUB (publish now) | VIB (live vibration) | CA GOOD | CA WRONG | PROVISION | FORGET");
 }
 
 void printStatus() {
@@ -441,6 +466,9 @@ void printStatus() {
   printCredentials();
   Serial.print("  Wi-Fi: "); Serial.println(WiFi.status() == WL_CONNECTED ? "connected" : "down");
   Serial.print("  MQTT : "); Serial.println(mqttStateText(mqtt.state()));
+  Serial.print("  TLS CA: "); Serial.println(useWrongCa ? WRONG_CA_NAME : BROKER_CA_NAME);
+  Serial.print("  free heap: "); Serial.print(ESP.getFreeHeap());
+  Serial.print(" B  (lowest since boot: "); Serial.print(ESP.getMinFreeHeap()); Serial.println(" B)");
   Serial.print("  published ok/failed: "); Serial.print(pubOk); Serial.print("/"); Serial.print(pubFail);
   Serial.print("  reconnects: "); Serial.println(reconnects);
   Serial.print("  period: "); Serial.print(PERIOD_MS); Serial.println(" ms");
@@ -475,6 +503,18 @@ void handleCommand(String line) {
     Serial.print("vib_rms_g "); Serial.print(liveRms, 4);
     Serial.print("  vib_peak_g "); Serial.print(livePeak, 4);
     Serial.print("  -> "); Serial.println(vibState(liveRms));
+    return;
+  }
+  // CA demo: drop the connection and reconnect right away with the chosen root CA.
+  // CA WRONG must fail with an X509 error; CA GOOD must connect again.
+  if (line == "CA WRONG" || line == "CA GOOD") {
+    useWrongCa = (line == "CA WRONG");
+    goOfflineCleanly();
+    net.stop();
+    configureMqtt();
+    backoffMs = BACKOFF_START_MS;
+    lastMqttTry = millis() - backoffMs;   // try again right away
+    Serial.println("OK reconnecting with the selected CA");
     return;
   }
   // Provisioning waits for typing, so switch the loop watchdog off first or it would reset us.

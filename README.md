@@ -8,7 +8,8 @@ MPU-6050 --I2C--> ESP32 --Wi-Fi/TLS/MQTT:8883--> EMQX Serverless --> Node-RED da
                   OLED shows the same value       iot/T03/status (LWT) offline alert
 ```
 
-Built on the Lab 5 starter. Provisioning, TLS, Last Will and reconnect backoff are unchanged.
+Built on the Lab 5 starter. Provisioning, Last Will and reconnect backoff are unchanged. The broker's
+TLS certificate is verified against EMQX's DigiCert roots (`include/iot_ca_certs.h`, ported from Lab 6).
 The original lab files are in [reference/](reference/).
 
 ## Wiring
@@ -38,7 +39,8 @@ The original lab files are in [reference/](reference/).
 ## Message (schema v1)
 ```json
 {"v":1,"dev":"iot-T03-A1B2C3D4","seq":42,"state":"IDLE","vib_rms_g":0.0031,"vib_peak_g":0.0120,
- "samples":500,"temp_c":22.41,"rssi":-58,"uptime_s":210,"boot":3,"reset":"POWERON"}
+ "samples":500,"temp_c":22.41,"rssi":-58,"uptime_s":210,"boot":3,"reset":"POWERON",
+ "heap":201544,"heap_min":187320}
 ```
 - `vib_rms_g`: standard deviation of |a| over the 5 s window (100 Hz). Using the magnitude
   removes gravity and does not depend on how the board is mounted.
@@ -46,11 +48,16 @@ The original lab files are in [reference/](reference/).
 - `state`: RUNNING if `vib_rms_g >= 0.02` (a **placeholder** until we log a real cycle), otherwise IDLE.
 - `boot`: how many times the board has started (kept in NVS). `reset`: why the last restart
   happened (`POWERON`, `TASK_WDT`, `BROWNOUT`, `PANIC`, `SW:mqtt_dead`, ...).
+- `heap` / `heap_min`: free heap now and the lowest since boot, in bytes. Added after the 72-hour run
+  to investigate its two `PANIC` resets (a `heap_min` that keeps falling points at a leak). The 72-hour
+  logs predate these fields.
 - `null` means the sensor is missing. `seq` gaps are counted on the dashboard ("missed N").
 
 ## Serial commands
 At startup (3 s window): `PROVISION`, `FORGET`. While running: `HELP`, `STATUS`, `PUB`, `VIB`,
-`PROVISION`, `FORGET`. Type `FORGET` before you return the kit.
+`CA GOOD`, `CA WRONG`, `PROVISION`, `FORGET`. `CA WRONG` reconnects with a root that did not sign our
+broker; the handshake must fail with `TLS error -9984` (X509 verification failed) before the password
+is sent. `CA GOOD` restores the real root (so does any reboot). Type `FORGET` before you return the kit.
 
 ## Unattended run (72-hour reliability test)
 - **Self-healing firmware.** A task watchdog resets the board if `loop()` stalls for 60 s. If the
@@ -65,6 +72,5 @@ At startup (3 s window): `PROVISION`, `FORGET`. While running: `HELP`, `STATUS`,
 ## Not in the slice yet (next)
 - 5-minute idle window giving a single DONE event, plus buzzer and phone notification
 - NTP timestamps (`ts`), ATECC608A signatures (`sig`), and verifying signatures server-side
-- Broker certificate verification (currently `setInsecure()`: encrypted but not authenticated)
 - Buffering events while offline, persistent history (the chart only keeps 1 h, in Node-RED memory)
 - Duty-cycling and sleep for the power budget
