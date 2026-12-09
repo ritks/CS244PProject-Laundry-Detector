@@ -1,6 +1,27 @@
 # Laundromation: washer/dryer cycle detector (CS244P, Team T03)
 
-One real sensor value (MPU-6050 vibration, in g) travels the whole path and appears on the dashboard.
+A vibration sensor taped to a dryer tells you whether the dryer is running. An ESP32 reads an
+MPU-6050 accelerometer at 100 Hz, turns it into one vibration number (in g) every 5 s, decides
+RUNNING or IDLE, and publishes it over Wi-Fi (MQTT over TLS) to a cloud broker. A Node-RED dashboard
+shows it live and logs everything to CSV. It ran unattended on a real home dryer for 7.7 days
+(Nov 20-28 2026), received 99.95% of expected messages, and recovered from every reboot by itself.
+
+![Architecture](docs/img/architecture.png)
+
+## Handoff package
+| Document | What it is for |
+|---|---|
+| This README | What it is, wiring, quick start, message format |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Full setup from nothing (EMQX, firmware, Node-RED), operation, what to do for each alert |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Bench, end-to-end, fault-injection, reliability and power tests, with our results |
+| [docs/BOM.md](docs/BOM.md) | Bill of materials (prototype and 1,000-unit estimate) and wiring table |
+| [docs/adr/](docs/adr/README.md) | Architecture decision records: why Wi-Fi/MQTT/TLS, the vibration metric, NVS credentials, etc. |
+| [analysis/](analysis/) | `analyze_week.py` and the reliability report it produced (`week_report.txt`) |
+| [data/laundromation-logs/](data/laundromation-logs/) | Raw CSV logs from the reliability run |
+
+**You need:** an ESP32 DevKit V1, an MPU-6050 (BMP280 and SPI OLED optional), VS Code with
+PlatformIO, Node.js + Node-RED, and a free EMQX Serverless deployment. Python 3 (standard library
+only) for the analysis script.
 
 ```
 MPU-6050 --I2C--> ESP32 --Wi-Fi/TLS/MQTT:8883--> EMQX Serverless --> Node-RED dashboard
@@ -18,6 +39,10 @@ The original lab files are in [reference/](reference/).
 - SPI OLED: CS 5, DC 16, RES 17 (same as the labs)
 
 ## Run it
+Short version below. The [runbook](docs/RUNBOOK.md) has every step, including creating the EMQX
+deployment and its two credentials (one for the device, one for Node-RED).
+
+0. **Broker:** create a free EMQX Serverless deployment and note its address (`xxxx.emqxsl.com`).
 1. **Firmware:** open in VS Code + PlatformIO, then Upload and open the Serial Monitor (115200).
    A board already provisioned in Lab 5 keeps its Wi-Fi and broker credentials (same NVS namespace).
    Otherwise type them when prompted. They are stored in NVS flash, never in the repo.
@@ -45,7 +70,8 @@ The original lab files are in [reference/](reference/).
 - `vib_rms_g`: standard deviation of |a| over the 5 s window (100 Hz). Using the magnitude
   removes gravity and does not depend on how the board is mounted.
 - `vib_peak_g`: the largest swing of |a| from the window mean.
-- `state`: RUNNING if `vib_rms_g >= 0.02` (a **placeholder** until we log a real cycle), otherwise IDLE.
+- `state`: RUNNING if `vib_rms_g >= 0.02`, otherwise IDLE. Checked on the real dryer: idle is
+  about 0.002 g, a running dryer about 0.04 g ([ADR 0003](docs/adr/0003-vibration-metric.md)).
 - `boot`: how many times the board has started (kept in NVS). `reset`: why the last restart
   happened (`POWERON`, `TASK_WDT`, `BROWNOUT`, `PANIC`, `SW:mqtt_dead`, ...).
 - `heap` / `heap_min`: free heap now and the lowest since boot, in bytes. Added after the 72-hour run
@@ -69,8 +95,20 @@ is sent. `CA GOOD` restores the real root (so does any reboot). Type `FORGET` be
   `events-YYYY-MM-DD.csv`. The broker does not store telemetry, so the logging computer must
   stay on.
 
-## Not in the slice yet (next)
+- **Results:** see [analysis/week_report.txt](analysis/week_report.txt). To rerun it on the logs
+  in this repo: `python analysis/analyze_week.py --logs data/laundromation-logs --labels analysis/family_log.csv`
+  (the last day also contains a few rows from later lab firmware with a different format; the
+  script skips them with a warning).
+
+## Power (measured)
+USB power meter between the 5 V wall charger and the board: 162 mA (0.81 W) while booting,
+109 mA (0.52 W) steady, +5-10 mA per publish, 127 mA (0.64 W) while reconnecting to Wi-Fi. The
+firmware never sleeps, so this is 13 times the 8.3 mA in our power budget. See
+[ADR 0008](docs/adr/0008-always-on-5s-publishing.md).
+
+## Not done (planned)
 - 5-minute idle window giving a single DONE event, plus buzzer and phone notification
+  (the analysis script already replays this rule on the logged data)
 - NTP timestamps (`ts`), ATECC608A signatures (`sig`), and verifying signatures server-side
 - Buffering events while offline, persistent history (the chart only keeps 1 h, in Node-RED memory)
 - Duty-cycling and sleep for the power budget
